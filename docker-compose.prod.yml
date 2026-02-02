@@ -1,0 +1,46 @@
+version: '3.8'
+
+services:
+  voicevox-engine:
+    image: voicevox/voicevox_engine:cpu-ubuntu20.04-latest
+    ports:
+      - "50021:50021"
+    volumes:
+      - voicevox-data:/opt/voicevox_engine/speaker_info
+    environment:
+      - VV_CPU_NUM_THREADS=4
+      - VV_CORS_POLICY_MODE=all
+    command: >
+      gosu user python3 run.py
+      --host 0.0.0.0
+      --port 50021
+      --allow-origin '*'
+      --cors_policy_mode all
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:50021/version"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    restart: unless-stopped
+    networks:
+      - voicevox-network
+
+  web-app:
+    build: .
+    ports:
+      - "3000:3000"
+    depends_on:
+      - voicevox-engine
+    environment:
+      - VITE_VOICEVOX_URL=http://voicevox-engine:50021
+    restart: unless-stopped
+    networks:
+      - voicevox-network
+
+networks:
+  voicevox-network:
+    driver: bridge
+
+volumes:
+  voicevox-data:
